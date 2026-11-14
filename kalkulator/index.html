@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Priskalkulator for 3D-print</title>
+  <meta name="description" content="Beregn kostnader og salgspris for 3D-printede produkter. Lagres lokalt i nettleseren og kan deles med en lenke.">
+  <script src="../shared/theme-init.js"></script>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="kalkulator.css">
+</head>
+<body>
+  <header>
+    <p class="site-title"><a href="/">My Mind Cabin</a></p>
+    <button class="theme-toggle" type="button" aria-label="Tema"></button>
+    <nav class="breadcrumbs" aria-label="Brødsmuler">
+      <ol>
+        <li><a href="/">Hjem</a></li>
+        <li><a href="../">3D-printing</a></li>
+        <li aria-current="page">Priskalkulator</li>
+      </ol>
+    </nav>
+  </header>
+
+  <main id="app">
+    <h1>Priskalkulator</h1>
+    <noscript><p class="notice notice-error">Kalkulatoren trenger JavaScript.</p></noscript>
+
+    <div id="notices" aria-live="polite"></div>
+
+    <div class="toolbar no-print" role="toolbar" aria-label="Estimat">
+      <span id="save-status" class="save-status" aria-live="polite"></span>
+      <button type="button" class="btn btn-primary" id="btn-save">Lagre</button>
+      <button type="button" class="btn" id="btn-share">Del estimat</button>
+      <button type="button" class="btn" id="btn-new">Nytt estimat</button>
+      <details class="menu">
+        <summary class="btn">Mer</summary>
+        <div class="menu-list">
+          <button type="button" class="btn" id="btn-duplicate">Dupliser</button>
+          <button type="button" class="btn" id="btn-copy-text">Kopier som tekst</button>
+          <button type="button" class="btn" id="btn-print">Skriv ut</button>
+          <button type="button" class="btn" id="btn-export-one">Eksporter til JSON</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="layout">
+      <form id="form" class="calc-form no-print" novalidate autocomplete="off">
+        <!-- Prosjekt -->
+        <section class="panel" aria-labelledby="h-project">
+          <h2 id="h-project">Prosjekt</h2>
+          <div class="grid grid-2">
+            <div class="field span-2">
+              <label for="f-name">Prosjektnavn <span class="req" aria-hidden="true">*</span></label>
+              <input id="f-name" data-path="name" type="text" required aria-required="true" maxlength="200">
+              <p class="field-error" id="f-name-error"></p>
+            </div>
+            <div class="field">
+              <label for="f-quantity">Antall produkter</label>
+              <input id="f-quantity" data-path="quantity" data-type="int" type="text" inputmode="numeric">
+              <p class="field-error"></p>
+            </div>
+          </div>
+          <details class="sub" id="d-project-more">
+            <summary>Beskrivelse og kunde</summary>
+            <div class="grid">
+              <div class="field">
+                <label for="f-description">Beskrivelse</label>
+                <textarea id="f-description" data-path="description" rows="2" maxlength="2000"></textarea>
+              </div>
+              <div class="field">
+                <label for="f-customer">Kunde/mottaker</label>
+                <input id="f-customer" data-path="customer" type="text" maxlength="200">
+                <p class="hint">Tas ikke med i delingslenker med mindre du velger det.</p>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- Maskintid -->
+        <section class="panel" aria-labelledby="h-machine">
+          <h2 id="h-machine">Printtid</h2>
+          <fieldset class="grid grid-2">
+            <legend class="visually-hidden">Printtid per jobb</legend>
+            <div class="field">
+              <label for="f-hours">Timer</label>
+              <div class="input-unit"><input id="f-hours" data-path="machine.hours" data-type="num" type="text" inputmode="decimal"><span>t</span></div>
+              <p class="field-error"></p>
+            </div>
+            <div class="field">
+              <label for="f-minutes">Minutter</label>
+              <div class="input-unit"><input id="f-minutes" data-path="machine.minutes" data-type="num" type="text" inputmode="decimal"><span>min</span></div>
+              <p class="field-error"></p>
+            </div>
+          </fieldset>
+          <details class="sub">
+            <summary>Maskinsats og antall printjobber</summary>
+            <div class="grid grid-2">
+              <div class="field">
+                <label for="f-machine-rate">Maskinkostnad</label>
+                <div class="input-unit"><input id="f-machine-rate" data-path="machine.ratePerHour" data-type="num" type="text" inputmode="decimal"><span>kr/t</span></div>
+                <p class="field-error"></p>
+              </div>
+              <div class="field">
+                <label for="f-jobs">Antall printjobber</label>
+                <input id="f-jobs" data-path="machine.jobs" data-type="int" type="text" inputmode="numeric">
+                <p class="field-error"></p>
+              </div>
+            </div>
+            <p class="hint">Maskinkostnad = printtid × timepris × antall printjobber.</p>
+          </details>
+        </section>
+
+        <!-- Filament -->
+        <section class="panel" aria-labelledby="h-filament">
+          <h2 id="h-filament">Filament</h2>
+          <div class="rows" data-list="filaments"></div>
+          <button type="button" class="btn btn-small" data-add="filaments">+ Legg til filament</button>
+        </section>
+
+        <!-- Prismodus -->
+        <section class="panel" aria-labelledby="h-pricing">
+          <h2 id="h-pricing">Pris</h2>
+          <fieldset class="segmented">
+            <legend class="visually-hidden">Prismodus</legend>
+            <label><input type="radio" name="pricingMode" value="friend" data-path="pricingMode"><span>Vennepris</span></label>
+            <label><input type="radio" name="pricingMode" value="normal" data-path="pricingMode"><span>Normalpris</span></label>
+            <label><input type="radio" name="pricingMode" value="custom" data-path="pricingMode"><span>Egendefinert</span></label>
+          </fieldset>
+
+          <div class="mode-panel" data-mode="friend">
+            <p class="hint">Dekker maskintid, materialer, andre kostnader og svinn. Ingen fortjeneste.</p>
+            <label class="check"><input type="checkbox" data-path="includeLabor.friend"> Ta med egen arbeidstid i prisen</label>
+          </div>
+
+          <div class="mode-panel" data-mode="normal">
+            <fieldset class="radio-row">
+              <legend>Fortjeneste beregnes som</legend>
+              <label class="check"><input type="radio" name="profitMethod" value="markup" data-path="profit.method"> Påslag på kostpris</label>
+              <label class="check"><input type="radio" name="profitMethod" value="margin" data-path="profit.method"> Fortjenestemargin</label>
+            </fieldset>
+            <div class="field narrow">
+              <label for="f-profit" id="f-profit-label">Påslag</label>
+              <div class="input-unit"><input id="f-profit" data-path="profit.percent" data-type="num" type="text" inputmode="decimal" aria-describedby="f-profit-hint"><span>%</span></div>
+              <p class="field-error"></p>
+              <p class="hint" id="f-profit-hint"></p>
+            </div>
+            <label class="check"><input type="checkbox" data-path="includeLabor.normal"> Ta med egen arbeidstid i prisen</label>
+          </div>
+
+          <div class="mode-panel" data-mode="custom">
+            <div class="field narrow">
+              <label for="f-custom">Ønsket totalpris</label>
+              <div class="input-unit"><input id="f-custom" data-path="customPrice" data-type="num" type="text" inputmode="decimal"><span>kr</span></div>
+              <p class="field-error"></p>
+            </div>
+            <p class="hint">Oversikten viser differansen mot kostpris og hva du sitter igjen med.</p>
+          </div>
+        </section>
+
+        <!-- Avanserte kostnader -->
+        <details class="panel collapsible" id="d-labor">
+          <summary><h2>Egen arbeidstid</h2><span class="summary-amount" data-sum="labor"></span></summary>
+          <p class="hint">Registrert tid vises alltid i oversikten. Om den tas med i prisen, styres under «Pris».</p>
+          <div class="labor-rows" data-list="labor"></div>
+        </details>
+
+        <details class="panel collapsible" id="d-components">
+          <summary><h2>Komponenter</h2><span class="summary-amount" data-sum="components"></span></summary>
+          <p class="hint">Magneter, skruer, elektronikk og annet som går med per prosjekt.</p>
+          <div class="rows" data-list="components"></div>
+          <button type="button" class="btn btn-small" data-add="components">+ Legg til komponent</button>
+        </details>
+
+        <details class="panel collapsible" id="d-other">
+          <summary><h2>Andre kostnader</h2><span class="summary-amount" data-sum="other"></span></summary>
+          <p class="hint">Frakt, emballasje, innkjøpte deler, spesialverktøy og lignende.</p>
+          <div class="rows" data-list="otherCosts"></div>
+          <button type="button" class="btn btn-small" data-add="otherCosts">+ Legg til kostnad</button>
+        </details>
+
+        <details class="panel collapsible" id="d-waste">
+          <summary><h2>Svinn og feilprint</h2><span class="summary-amount" data-sum="waste"></span></summary>
+          <div class="field narrow">
+            <label for="f-waste">Svinnreserve</label>
+            <div class="input-unit"><input id="f-waste" data-path="wastePercent" data-type="num" type="text" inputmode="decimal" aria-describedby="f-waste-hint"><span>%</span></div>
+            <p class="field-error"></p>
+          </div>
+          <p class="hint" id="f-waste-hint">Beregnes av maskin- og materialkostnader, ikke av arbeid eller fortjeneste. Noe svinn ligger allerede i maskinsatsen.</p>
+        </details>
+      </form>
+
+      <!-- Prisoversikt -->
+      <aside class="summary" id="oversikt" aria-labelledby="h-summary">
+        <div class="print-only print-head">
+          <p class="print-title" id="p-title"></p>
+          <p id="p-description"></p>
+          <p id="p-customer"></p>
+          <p id="p-date"></p>
+        </div>
+        <h2 id="h-summary">Prisoversikt</h2>
+        <p class="mode-badge" id="s-mode"></p>
+        <div class="total-box">
+          <span class="total-label">Total salgspris</span>
+          <output class="total-amount" id="s-total" aria-live="polite" for="form"></output>
+          <span class="per-unit" id="s-per-unit"></span>
+        </div>
+        <p class="notice notice-error" id="s-error" hidden></p>
+
+        <table class="breakdown">
+          <caption class="visually-hidden">Kostnadsfordeling</caption>
+          <tbody>
+            <tr class="group"><th colspan="2" scope="colgroup">Direkte utgifter</th></tr>
+            <tr><th scope="row">Materialer</th><td id="s-materials"></td></tr>
+            <tr><th scope="row">Andre kostnader</th><td id="s-other"></td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th colspan="2" scope="colgroup">Kalkulatoriske kostnader</th></tr>
+            <tr><th scope="row">Maskintid <span class="detail" id="s-machine-detail"></span></th><td id="s-machine"></td></tr>
+            <tr><th scope="row">Svinnreserve</th><td id="s-waste"></td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th colspan="2" scope="colgroup">Arbeidsbetaling</th></tr>
+            <tr id="s-labor-row"><th scope="row">Egen arbeidstid <span class="detail" id="s-labor-detail"></span></th><td id="s-labor"></td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th colspan="2" scope="colgroup">Fortjeneste</th></tr>
+            <tr><th scope="row">Fortjeneste <span class="detail" id="s-profit-detail"></span></th><td id="s-profit"></td></tr>
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">Total salgspris</th><td id="s-total-row"></td></tr>
+          </tfoot>
+        </table>
+
+        <dl class="keyfigures">
+          <div><dt>Pris per produkt</dt><dd id="k-per-unit"></dd></div>
+          <div><dt>Totalpris for prosjektet</dt><dd id="k-total"></dd></div>
+          <div><dt>Kostpris ekskl. arbeidstid</dt><dd id="k-cost-excl"></dd></div>
+          <div><dt>Kostpris inkl. arbeidstid</dt><dd id="k-cost-incl"></dd></div>
+          <div><dt>Beregnet fortjeneste</dt><dd id="k-profit"></dd></div>
+          <div><dt>Fortjenestemargin</dt><dd id="k-margin"></dd></div>
+          <div id="k-diff-wrap"><dt>Differanse mot kostpris inkl. arbeid</dt><dd id="k-diff"></dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <!-- Lagrede estimater -->
+    <section class="saved no-print" aria-labelledby="h-saved">
+      <h2 id="h-saved">Lagrede estimater</h2>
+      <p class="hint">Estimatene lagres bare i denne nettleseren. Sletter du nettleserdata, forsvinner de. Eksporter til JSON for å ta vare på dem.</p>
+      <div class="saved-controls">
+        <div class="field">
+          <label for="saved-search">Søk etter prosjektnavn</label>
+          <input id="saved-search" type="search">
+        </div>
+        <div class="field">
+          <label for="saved-sort">Sorter etter</label>
+          <select id="saved-sort">
+            <option value="updated">Sist endret</option>
+            <option value="created">Opprettet</option>
+            <option value="name">Navn</option>
+          </select>
+        </div>
+      </div>
+      <ul class="saved-list" id="saved-list" role="list"></ul>
+      <p class="hint" id="saved-empty" hidden>Ingen lagrede estimater ennå.</p>
+
+      <div class="io-row">
+        <button type="button" class="btn" id="btn-export-all">Eksporter alle til JSON</button>
+        <label class="btn" for="import-file">Importer fra JSON</label>
+        <input type="file" id="import-file" accept="application/json,.json" class="visually-hidden">
+      </div>
+      <div id="import-status" aria-live="polite"></div>
+    </section>
+
+    <!-- Innstillinger -->
+    <details class="panel collapsible settings no-print" id="d-settings">
+      <summary><h2>Standardinnstillinger</h2></summary>
+      <p class="hint">Brukes når du lager nye estimater. Endringer påvirker ikke estimater du allerede har lagret.</p>
+      <form id="settings-form" class="grid grid-2" novalidate autocomplete="off">
+        <div class="field">
+          <label for="s-machineRate">Maskintimepris</label>
+          <div class="input-unit"><input id="s-machineRate" data-setting="machineRate" type="text" inputmode="decimal"><span>kr/t</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-filament">Standard filamentpris</label>
+          <div class="input-unit"><input id="s-filament" data-setting="filamentPricePerKg" type="text" inputmode="decimal"><span>kr/kg</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-cad">3D-modellering / CAD</label>
+          <div class="input-unit"><input id="s-cad" data-setting="laborRates.cad" type="text" inputmode="decimal"><span>kr/t</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-prep">Klargjøring / slicing</label>
+          <div class="input-unit"><input id="s-prep" data-setting="laborRates.prep" type="text" inputmode="decimal"><span>kr/t</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-post">Etterbehandling / montering</label>
+          <div class="input-unit"><input id="s-post" data-setting="laborRates.post" type="text" inputmode="decimal"><span>kr/t</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-otherLabor">Annet arbeid</label>
+          <div class="input-unit"><input id="s-otherLabor" data-setting="laborRates.other" type="text" inputmode="decimal"><span>kr/t</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-waste">Standard svinnprosent</label>
+          <div class="input-unit"><input id="s-waste" data-setting="wastePercent" type="text" inputmode="decimal"><span>%</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-markup">Standard fortjenestepåslag</label>
+          <div class="input-unit"><input id="s-markup" data-setting="markupPercent" type="text" inputmode="decimal"><span>%</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-mode">Foretrukket prismodus</label>
+          <select id="s-mode" data-setting="pricingMode">
+            <option value="friend">Vennepris</option>
+            <option value="normal">Normalpris</option>
+            <option value="custom">Egendefinert pris</option>
+          </select>
+        </div>
+      </form>
+      <p class="hint" id="settings-status" aria-live="polite"></p>
+    </details>
+  </main>
+
+  <!-- Fast totalsum på mobil -->
+  <a class="mobile-total no-print" id="mobile-total" href="#oversikt">
+    <span>Total</span>
+    <strong id="m-total"></strong>
+    <span class="m-link">Se oversikt ↓</span>
+  </a>
+
+  <!-- Deling -->
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <form method="dialog" class="dialog-body">
+      <h2 id="share-title">Del estimat</h2>
+      <p>Lenken inneholder hele kalkylen: navn, beskrivelse, satser og alle kostnadslinjer. Mottakeren kan endre og lagre sin egen kopi uten at det påvirker ditt estimat.</p>
+      <label class="check"><input type="checkbox" id="share-customer"> Ta med kunde/mottaker i lenken</label>
+      <div class="field">
+        <label for="share-url">Delingslenke</label>
+        <input id="share-url" type="text" readonly>
+      </div>
+      <p class="notice" id="share-long" hidden>Lenken er svært lang og kan bli avkortet i enkelte e-post- og meldingsapper. Eksporter heller estimatet til en JSON-fil og send filen.</p>
+      <p class="hint" id="share-status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-primary" id="share-copy">Kopier lenke</button>
+        <button type="button" class="btn" id="share-export" hidden>Eksporter til JSON</button>
+        <button type="submit" class="btn">Lukk</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="tpl-filament">
+    <div class="row" data-row>
+      <div class="field">
+        <label data-for="name">Materiale</label>
+        <input data-field="name" type="text" list="filament-types" maxlength="100">
+      </div>
+      <div class="field">
+        <label data-for="pricePerKg">Pris</label>
+        <div class="input-unit"><input data-field="pricePerKg" data-type="num" type="text" inputmode="decimal"><span>kr/kg</span></div>
+        <p class="field-error"></p>
+      </div>
+      <div class="field">
+        <label data-for="grams">Forbruk</label>
+        <div class="input-unit"><input data-field="grams" data-type="num" type="text" inputmode="decimal"><span>g</span></div>
+        <p class="field-error"></p>
+      </div>
+      <div class="row-end">
+        <span class="row-amount" data-amount></span>
+        <button type="button" class="btn-icon" data-remove aria-label="Fjern linje">×</button>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-components">
+    <div class="row" data-row>
+      <div class="field">
+        <label data-for="name">Komponent</label>
+        <input data-field="name" type="text" maxlength="100">
+      </div>
+      <div class="field">
+        <label data-for="qty">Antall</label>
+        <input data-field="qty" data-type="num" type="text" inputmode="decimal">
+        <p class="field-error"></p>
+      </div>
+      <div class="field">
+        <label data-for="unitPrice">Stykkpris</label>
+        <div class="input-unit"><input data-field="unitPrice" data-type="num" type="text" inputmode="decimal"><span>kr</span></div>
+        <p class="field-error"></p>
+      </div>
+      <div class="row-end">
+        <span class="row-amount" data-amount></span>
+        <button type="button" class="btn-icon" data-remove aria-label="Fjern linje">×</button>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-otherCosts">
+    <div class="row row-2" data-row>
+      <div class="field">
+        <label data-for="description">Beskrivelse</label>
+        <input data-field="description" type="text" list="other-types" maxlength="200">
+      </div>
+      <div class="field">
+        <label data-for="amount">Beløp</label>
+        <div class="input-unit"><input data-field="amount" data-type="num" type="text" inputmode="decimal"><span>kr</span></div>
+        <p class="field-error"></p>
+      </div>
+      <div class="row-end">
+        <button type="button" class="btn-icon" data-remove aria-label="Fjern linje">×</button>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-labor">
+    <div class="row row-labor" data-row>
+      <p class="row-title" data-title></p>
+      <div class="field">
+        <label data-for="hours">Timer</label>
+        <div class="input-unit"><input data-field="hours" data-type="num" type="text" inputmode="decimal"><span>t</span></div>
+        <p class="field-error"></p>
+      </div>
+      <div class="field">
+        <label data-for="rate">Timepris</label>
+        <div class="input-unit"><input data-field="rate" data-type="num" type="text" inputmode="decimal"><span>kr/t</span></div>
+        <p class="field-error"></p>
+      </div>
+      <div class="row-end"><span class="row-amount" data-amount></span></div>
+    </div>
+  </template>
+
+  <datalist id="filament-types">
+    <option value="PLA"></option><option value="PETG"></option><option value="TPU"></option>
+    <option value="ABS"></option><option value="ASA"></option><option value="PLA-CF"></option>
+  </datalist>
+  <datalist id="other-types">
+    <option value="Frakt"></option><option value="Emballasje"></option><option value="Innkjøpte deler"></option>
+    <option value="Spesialverktøy"></option>
+  </datalist>
+
+  <script type="module" src="../shared/theme.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D-printing</title>
+  <meta name="description" content="3D-printing: priskalkulator og tjenester.">
+  <script src="shared/theme-init.js"></script>
+  <link rel="stylesheet" href="shared/base.css">
+  <style>
+    .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); margin-top: 1.25rem; }
+    .cards p { margin-top: 0.5rem; }
+    .muted { opacity: 0.75; }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="site-title"><a href="/">My Mind Cabin</a></p>
+    <button class="theme-toggle" type="button" aria-label="Tema"></button>
+    <nav class="breadcrumbs" aria-label="Brødsmuler">
+      <ol>
+        <li><a href="/">Hjem</a></li>
+        <li aria-current="page">3D-printing</li>
+      </ol>
+    </nav>
+  </header>
+
+  <main>
+    <h1>3D-printing</h1>
+    <p>Her samler jeg verktøy og informasjon om 3D-printing: hva det koster, hvordan jeg regner pris, og hva jeg kan hjelpe til med.</p>
+
+    <h2>Verktøy</h2>
+    <div class="cards">
+      <a class="card" href="kalkulator/">
+        <h3>Priskalkulator</h3>
+        <p>Regn ut hva en print koster, med vennepris, normalpris eller egen pris. Lagre estimater og del dem med en lenke.</p>
+      </a>
+    </div>
+
+    <h2>Tjenester</h2>
+    <p class="muted">Kommer snart: informasjon om printing, modellering og etterbehandling.</p>
+  </main>
+
+  <script type="module" src="shared/theme.js"></script>
+</body>
+</html>
