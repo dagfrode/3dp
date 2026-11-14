@@ -108,6 +108,25 @@
               </div>
             </div>
             <p class="hint">Maskinkostnad = printtid × timepris × antall printjobber.</p>
+
+            <details class="sub" id="d-machine-info">
+              <summary>Hva dekker 15 kr/t?</summary>
+              <p class="hint">Maskinsatsen skal dekke det printeren koster mens den går. Et eksempel på hvordan standardsatsen kan fordeles:</p>
+              <table class="breakdown info-table">
+                <caption class="visually-hidden">Eksempel på fordeling av maskinsatsen</caption>
+                <tbody>
+                  <tr><th scope="row">Avskrivning <span class="detail">Printer ca. 15 000 kr (med AMS) over ca. 2 000 printtimer</span></th><td>ca. 7,50 kr</td></tr>
+                  <tr><th scope="row">Vedlikehold og reservedeler <span class="detail">Dyser, byggeplate, PTFE-rør, remmer, smøring</span></th><td>ca. 2 kr</td></tr>
+                  <tr><th scope="row">Strøm <span class="detail">Ca. 150 W i snitt × 1,50 kr/kWh inkl. nettleie</span></th><td>ca. 0,25 kr</td></tr>
+                  <tr><th scope="row">Annet utstyr <span class="detail">Tørkeboks, verktøy, plass</span></th><td>ca. 1 kr</td></tr>
+                  <tr><th scope="row">Feilprint og buffer <span class="detail">Mislykkede print, kalibrering, tid printeren står</span></th><td>ca. 4,25 kr</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr><th scope="row">Maskinsats</th><td>15 kr/t</td></tr>
+                </tfoot>
+              </table>
+              <p class="hint">Fordi feilprint allerede ligger i satsen, er svinnreserven 0 % som standard. Strøm er en liten del av kostnaden. Det er slitasje og avskrivning som teller mest. Du kan endre standardsatsen under «Standardinnstillinger».</p>
+            </details>
           </details>
         </section>
 
@@ -207,6 +226,8 @@
         </div>
         <p class="notice notice-error" id="s-error" hidden></p>
 
+        <details class="breakdown-toggle" id="d-breakdown" open>
+        <summary>Kostnadsfordeling</summary>
         <table class="breakdown">
           <caption class="visually-hidden">Kostnadsfordeling</caption>
           <tbody>
@@ -241,6 +262,7 @@
           <div><dt>Fortjenestemargin</dt><dd id="k-margin"></dd></div>
           <div id="k-diff-wrap"><dt>Differanse mot kostpris inkl. arbeid</dt><dd id="k-diff"></dd></div>
         </dl>
+        </details>
       </aside>
     </div>
 
@@ -335,7 +357,7 @@
   <a class="mobile-total no-print" id="mobile-total" href="#oversikt">
     <span>Total</span>
     <strong id="m-total"></strong>
-    <span class="m-link">Se oversikt ↓</span>
+    <span class="m-link">Se oversikt ↑</span>
   </a>
 
   <!-- Deling -->

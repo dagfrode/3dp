@@ -777,6 +777,7 @@ async function init() {
     showNotice('n-storage', 'error', '<p>Nettleseren tillater ikke lokal lagring her (for eksempel i privat modus). Du kan regne og dele, men estimater blir ikke lagret.</p>');
   }
   fillSettings();
+  if (window.matchMedia('(max-width: 959px)').matches) $('#d-breakdown').open = false;
   const opened = await openFromHash();
   if (!opened) {
     const draft = loadDraft();
