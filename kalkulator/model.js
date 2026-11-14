@@ -67,7 +67,7 @@ export const MODE_LABELS = {
 export function defaultSettings() {
   return {
     schemaVersion: SCHEMA_VERSION,
-    machineRate: 15,
+    machineRate: 6,
     filamentPricePerKg: 250,
     laborRates: { cad: 500, prep: 300, post: 300, other: 300 },
     wastePercent: 0,

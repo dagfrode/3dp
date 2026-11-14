@@ -23,7 +23,7 @@ test('nyere schemaVersion avvises', () => {
 test('manglende felt fylles inn, negative tall nulles', () => {
   const e = validateEstimate({ machine: { hours: -3 }, filaments: [{ grams: '200' }] });
   assert.equal(e.machine.hours, 0);
-  assert.equal(e.machine.ratePerHour, 15);
+  assert.equal(e.machine.ratePerHour, 6);
   assert.equal(e.filaments[0].grams, 200);
   assert.equal(e.filaments[0].pricePerKg, 250);
   assert.equal(e.quantity, 1);
@@ -44,7 +44,7 @@ test('endrede innstillinger påvirker ikke eksisterende estimat', () => {
   const s = defaultSettings();
   const e = newEstimate(s);
   s.machineRate = 99;
-  assert.equal(e.machine.ratePerHour, 15);
+  assert.equal(e.machine.ratePerHour, 6);
 });
 
 test('eksport/import tur-retur', () => {

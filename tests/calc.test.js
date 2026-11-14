@@ -8,6 +8,7 @@ function example() {
   const e = newEstimate();
   e.name = 'Reservedel';
   e.machine.hours = 8;
+  e.machine.ratePerHour = 15; // kravspek kap. 14 bruker 15 kr/t
   e.filaments[0].grams = 200;
   e.labor.find((l) => l.category === 'cad').hours = 1;
   e.labor.find((l) => l.category === 'post').hours = 0.5;
