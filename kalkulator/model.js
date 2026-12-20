@@ -4,12 +4,14 @@
  *
  * @typedef {'cad'|'prep'|'post'|'other'} LaborCategory
  * @typedef {'friend'|'normal'|'custom'} PricingMode
- * @typedef {'markup'|'margin'} ProfitMethod
+ * @typedef {'markup'|'margin'|'fixed'} ProfitMethod
+ * @typedef {'project'|'perUnit'} CostScope
  *
  * @typedef {{ id: string, name: string, pricePerKg: number, grams: number }} Filament
  * @typedef {{ id: string, name: string, qty: number, unitPrice: number }} Component
  * @typedef {{ id: string, category: LaborCategory, hours: number, rate: number }} Labor
  * @typedef {{ id: string, description: string, amount: number }} OtherCost
+ * @typedef {{ designHours: number, designRate: number, testHours: number, testGrams: number, testPricePerKg: number, other: OtherCost[] }} OneTime
  *
  * @typedef {{
  *   schemaVersion: number,
@@ -18,6 +20,7 @@
  *   description: string,
  *   customer: string,
  *   quantity: number,
+ *   costScope: CostScope,
  *   createdAt: string,
  *   updatedAt: string,
  *   machine: { hours: number, minutes: number, ratePerHour: number, jobs: number },
@@ -25,8 +28,9 @@
  *   components: Component[],
  *   labor: Labor[],
  *   otherCosts: OtherCost[],
+ *   oneTime: OneTime,
  *   wastePercent: number,
- *   profit: { method: ProfitMethod, percent: number },
+ *   profit: { method: ProfitMethod, percent: number, perUnit: number },
  *   pricingMode: PricingMode,
  *   includeLabor: { friend: boolean, normal: boolean },
  *   customPrice: number,
@@ -39,11 +43,12 @@
  *   laborRates: Record<LaborCategory, number>,
  *   wastePercent: number,
  *   markupPercent: number,
+ *   fixedProfitPerUnit: number,
  *   pricingMode: PricingMode,
  * }} Settings
  */
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** @type {LaborCategory[]} */
 export const LABOR_CATEGORIES = ['cad', 'prep', 'post', 'other'];
@@ -72,6 +77,7 @@ export function defaultSettings() {
     laborRates: { cad: 500, prep: 300, post: 300, other: 300 },
     wastePercent: 0,
     markupPercent: 20,
+    fixedProfitPerUnit: 100,
     pricingMode: 'normal',
   };
 }
@@ -98,6 +104,7 @@ export function newEstimate(settings = defaultSettings(), now = new Date()) {
     description: '',
     customer: '',
     quantity: 1,
+    costScope: 'project',
     createdAt: ts,
     updatedAt: ts,
     machine: { hours: 8, minutes: 0, ratePerHour: settings.machineRate, jobs: 1 },
@@ -110,8 +117,16 @@ export function newEstimate(settings = defaultSettings(), now = new Date()) {
       rate: settings.laborRates[category],
     })),
     otherCosts: [],
+    oneTime: {
+      designHours: 0,
+      designRate: settings.laborRates.cad,
+      testHours: 0,
+      testGrams: 0,
+      testPricePerKg: settings.filamentPricePerKg,
+      other: [],
+    },
     wastePercent: settings.wastePercent,
-    profit: { method: 'markup', percent: settings.markupPercent },
+    profit: { method: 'markup', percent: settings.markupPercent, perUnit: settings.fixedProfitPerUnit },
     pricingMode: settings.pricingMode,
     includeLabor: { friend: false, normal: true },
     customPrice: 0,
@@ -128,7 +143,23 @@ export function migrate(raw) {
   if (!raw || typeof raw !== 'object') return raw;
   const out = structuredClone(raw);
   if (out.schemaVersion === undefined) out.schemaVersion = 1;
-  // Fremtidige migreringer: if (out.schemaVersion === 1) { ...; out.schemaVersion = 2; }
+  if (out.schemaVersion === 1) {
+    // v2: engangskostnader, kostnadsomfang og fast fortjeneste per stk.
+    // Eldre estimater beholder sin betydning: alle kostnader gjelder hele oppdraget.
+    if ('machine' in out || 'filaments' in out) {
+      out.costScope = 'project';
+      out.oneTime = {
+        designHours: 0,
+        designRate: out.labor?.find?.((l) => l?.category === 'cad')?.rate ?? defaultSettings().laborRates.cad,
+        testHours: 0,
+        testGrams: 0,
+        testPricePerKg: out.filaments?.[0]?.pricePerKg ?? defaultSettings().filamentPricePerKg,
+        other: [],
+      };
+      if (out.profit && typeof out.profit === 'object') out.profit.perUnit = defaultSettings().fixedProfitPerUnit;
+    }
+    out.schemaVersion = 2;
+  }
   return out;
 }
 

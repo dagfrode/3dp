@@ -1,5 +1,5 @@
 // @ts-check
-import { compute } from './calc.js';
+import { compute, priceTable } from './calc.js';
 import { formatDate, formatKr, formatNumber, formatPercent, parseNumber, toInputValue } from './format.js';
 import { buildExport, mergeImport, parseImport, safeFilename, splitConflicts, summaryText } from './io.js';
 import { LABOR_LABELS, MODE_LABELS, cloneEstimate, newEstimate, newId } from './model.js';
@@ -189,10 +189,10 @@ function setInputValue(input, value) {
 
 function fillForm() {
   for (const input of $$('[data-path]', form)) setInputValue(input, getPath(state.est, input.dataset.path));
-  for (const name of ['filaments', 'components', 'otherCosts', 'labor']) renderList(name);
+  for (const name of ['filaments', 'components', 'otherCosts', 'oneTime.other', 'labor']) renderList(name);
 }
 
-const TEMPLATE = { filaments: 'tpl-filament', components: 'tpl-components', otherCosts: 'tpl-otherCosts', labor: 'tpl-labor' };
+const TEMPLATE = { filaments: 'tpl-filament', components: 'tpl-components', otherCosts: 'tpl-otherCosts', 'oneTime.other': 'tpl-otherCosts', labor: 'tpl-labor' };
 
 /** @param {string} name */
 function renderList(name) {
@@ -200,7 +200,7 @@ function renderList(name) {
   const tpl = /** @type {HTMLTemplateElement} */ (document.getElementById(TEMPLATE[name]));
   container.replaceChildren();
   /** @type {any[]} */
-  const items = state.est[name];
+  const items = getPath(state.est, name);
   items.forEach((item, i) => {
     const frag = /** @type {DocumentFragment} */ (tpl.content.cloneNode(true));
     const row = /** @type {HTMLElement} */ (frag.firstElementChild);
@@ -208,14 +208,14 @@ function renderList(name) {
     for (const label of $$('label[data-for]', row)) {
       const field = label.dataset.for;
       const input = $(`[data-field="${field}"]`, row);
-      input.id = `${name}-${item.id}-${field}`;
+      input.id = `${name.replace('.', '-')}-${item.id}-${field}`;
       label.htmlFor = input.id;
       setInputValue(input, item[field]);
     }
     const title = $('[data-title]', row);
     if (title) {
       title.textContent = LABOR_LABELS[item.category];
-      title.id = `${name}-${item.id}-title`;
+      title.id = `${name.replace('.', '-')}-${item.id}-title`;
       for (const input of $$('input', row)) input.setAttribute('aria-describedby', title.id);
     }
     const remove = $('[data-remove]', row);
@@ -254,7 +254,7 @@ form.addEventListener('input', (e) => {
   } else if (input.dataset.field) {
     const row = input.closest('[data-row]');
     const list = row?.parentElement?.dataset.list;
-    const item = state.est[list]?.find((x) => x.id === row.dataset.rowId);
+    const item = getPath(state.est, list)?.find((x) => x.id === row.dataset.rowId);
     if (!item) return;
     const res = parseInput(input);
     setError(input, res.error);
@@ -278,7 +278,7 @@ form.addEventListener('click', (e) => {
         : name === 'components'
           ? { id, name: '', qty: 1, unitPrice: 0 }
           : { id, description: '', amount: 0 };
-    state.est[name].push(item);
+    getPath(state.est, name).push(item);
     renderList(name);
     $(`[data-row-id="${id}"] input`, form)?.focus();
     update();
@@ -288,7 +288,7 @@ form.addEventListener('click', (e) => {
   if (remove) {
     const row = remove.closest('[data-row]');
     const name = row.parentElement.dataset.list;
-    state.est[name] = state.est[name].filter((x) => x.id !== row.dataset.rowId);
+    setPath(state.est, name, getPath(state.est, name).filter((x) => x.id !== row.dataset.rowId));
     renderList(name);
     $(`[data-add="${name}"]`, form)?.focus();
     update();
@@ -312,16 +312,26 @@ function update() {
   // Modusavhengige paneler
   for (const p of $$('.mode-panel', form)) p.hidden = p.dataset.mode !== est.pricingMode;
   const isMargin = est.profit.method === 'margin';
+  const isFixed = est.profit.method === 'fixed';
+  $('#f-profit-field').hidden = isFixed;
+  $('#f-profit-fixed-field').hidden = !isFixed;
   setText('f-profit-label', isMargin ? 'Fortjenestemargin' : 'Påslag');
   setText('f-profit-hint', isMargin ? 'Andel av salgsprisen. Må være under 100 %.' : 'Legges på kostprisen.');
-  const profitInput = $('#f-profit');
+  const profitInput = $(isFixed ? '#f-profit-fixed' : '#f-profit');
   if (est.pricingMode === 'normal' && r.error) setError(profitInput, r.error);
   else if (!parseNumber(profitInput.value).error) setError(profitInput, null);
+  const perSet = est.costScope === 'perUnit';
+  setText(
+    'f-scope-note',
+    perSet
+      ? `Maskintid, filament, komponenter, andre kostnader, svinn og egen arbeidstid regnes for ett sett og ganges med ${r.quantity}. Engangskostnader kommer i tillegg, én gang.`
+      : 'Alle tall under gjelder hele oppdraget, uansett antall. Dette er slik kalkulatoren alltid har fungert.',
+  );
 
   // Radbeløp
   for (const row of $$('[data-row]', form)) {
     const list = row.parentElement.dataset.list;
-    const item = est[list]?.find((x) => x.id === row.dataset.rowId);
+    const item = getPath(est, list)?.find((x) => x.id === row.dataset.rowId);
     const out = $('[data-amount]', row);
     if (!item || !out) continue;
     const amount =
@@ -332,7 +342,7 @@ function update() {
   }
 
   // Beløp i sammenleggbare overskrifter
-  const sums = { labor: r.labor, components: r.components, other: r.other, waste: r.waste };
+  const sums = { labor: r.labor - r.design, components: r.components, other: r.other, waste: r.waste, oneTime: r.oneTime };
   for (const el of $$('[data-sum]', form)) {
     const v = sums[el.dataset.sum];
     el.textContent = v ? formatKr(v) : '';
@@ -342,31 +352,46 @@ function update() {
   setText('s-mode', MODE_LABELS[est.pricingMode]);
   setText('s-total', formatKr(r.total));
   setText('m-total', formatKr(r.total));
-  setText('s-per-unit', r.quantity > 1 ? `${formatKr(r.perUnit)} per stk × ${r.quantity}` : '');
+  const showUnit = r.quantity > 1 || r.perUnitScope;
+  $('#s-unit-box').hidden = !showUnit;
+  setText('s-unit-price', formatKr(r.perUnit));
+  setText('s-per-unit', showUnit ? `per sett × ${r.quantity}` : '');
+  renderPriceTable(est);
   const errEl = $('#s-error');
   errEl.hidden = !r.error;
   errEl.textContent = r.error || '';
 
   setText('s-materials', formatKr(r.materials));
   setText('s-other', formatKr(r.other));
+  $('#s-onetime-row').hidden = !r.oneTimeDirect;
+  setText('s-onetime', formatKr(r.oneTimeDirect));
+  setText(
+    's-onetime-detail',
+    [r.testMachine + r.testFilament ? 'testprint' : '', r.oneTimeOther ? 'andre' : ''].filter(Boolean).join(', '),
+  );
+  $('#s-design-row').hidden = !r.design;
+  setText('s-design', formatKr(r.design));
+  setText('s-design-detail', `${formatNumber(est.oneTime.designHours)} t`);
   setText('s-machine', formatKr(r.machine));
   setText(
     's-machine-detail',
     `${formatNumber(r.printHours)} t × ${formatKr(est.machine.ratePerHour)}${est.machine.jobs !== 1 ? ` × ${formatNumber(est.machine.jobs)}` : ''}`,
   );
   setText('s-waste', formatKr(r.waste));
-  setText('s-labor', formatKr(r.labor));
+  setText('s-labor', formatKr(r.labor - r.design));
   setText(
     's-labor-detail',
-    [r.laborHours ? `${formatNumber(r.laborHours)} t` : '', r.labor && !r.laborIncluded ? 'ikke med i prisen' : '']
+    [r.laborHours - est.oneTime.designHours > 0 ? `${formatNumber(r.laborHours - est.oneTime.designHours)} t` : '', r.labor - r.design > 0 && !r.laborIncluded ? 'ikke med i prisen' : '']
       .filter(Boolean)
       .join(', '),
   );
-  $('#s-labor-row').classList.toggle('excluded', r.labor > 0 && !r.laborIncluded);
+  $('#s-labor-row').classList.toggle('excluded', r.labor - r.design > 0 && !r.laborIncluded);
   setText('s-profit', formatKr(r.profit));
   setText(
     's-profit-detail',
-    est.pricingMode === 'normal' ? `${formatPercent(est.profit.percent)} ${isMargin ? 'margin' : 'påslag'}` : '',
+    est.pricingMode === 'normal'
+      ? isFixed ? `${formatKr(est.profit.perUnit)} × ${r.quantity}` : `${formatPercent(est.profit.percent)} ${isMargin ? 'margin' : 'påslag'}`
+      : '',
   );
   $('#s-profit').classList.toggle('negative', r.profit < -0.005);
   setText('s-total-row', formatKr(r.total));
@@ -388,6 +413,28 @@ function update() {
 
   renderStatus();
   saveDraft();
+}
+
+/** Tabell over stykkpris ved ulike antall sett. @param {Estimate} est */
+function renderPriceTable(est) {
+  const rows = priceTable(est);
+  const box = $('#s-table-box');
+  box.hidden = rows.length === 0;
+  const body = $('#s-table-body');
+  body.replaceChildren();
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    if (row.current) tr.className = 'current';
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = `${row.quantity} sett${row.current ? ' (valgt)' : ''}`;
+    const unit = document.createElement('td');
+    unit.textContent = formatKr(row.perUnit);
+    const total = document.createElement('td');
+    total.textContent = formatKr(row.total);
+    tr.append(th, unit, total);
+    body.append(tr);
+  }
 }
 
 function renderStatus() {

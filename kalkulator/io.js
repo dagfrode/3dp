@@ -2,7 +2,7 @@
 /**
  * JSON-eksport/-import og tekstoppsummering.
  */
-import { compute } from './calc.js';
+import { compute, priceTable } from './calc.js';
 import { formatKr, formatNumber, formatPercent } from './format.js';
 import { LABOR_LABELS, MODE_LABELS, SCHEMA_VERSION, newId } from './model.js';
 import { ValidationError, validateEstimate } from './validate.js';
@@ -110,21 +110,34 @@ export function summaryText(est) {
   if (est.description) lines.push(est.description);
   if (est.customer) lines.push(`Kunde/mottaker: ${est.customer}`);
   lines.push(`Prismodus: ${MODE_LABELS[est.pricingMode]}`);
+  if (r.perUnitScope) lines.push(`Kostnadene gjelder per sett (${r.quantity} sett)`);
   lines.push('');
   lines.push(`Maskintid (${formatNumber(r.printHours)} t × ${formatNumber(est.machine.jobs)} jobb): ${formatKr(r.machine)}`);
   lines.push(`Materialer: ${formatKr(r.materials)}`);
   if (r.other) lines.push(`Andre kostnader: ${formatKr(r.other)}`);
+  if (r.oneTimeDirect) lines.push(`Engangskostnader (testprint m.m.): ${formatKr(r.oneTimeDirect)}`);
+  if (r.design) lines.push(`Design (engang, ${formatNumber(est.oneTime.designHours)} t): ${formatKr(r.design)}`);
   if (r.waste) lines.push(`Svinnreserve (${formatPercent(est.wastePercent)}): ${formatKr(r.waste)}`);
-  if (r.labor) {
+  const laborLines = r.labor - r.design;
+  if (laborLines > 0) {
     const parts = est.labor
       .filter((l) => l.hours > 0)
-      .map((l) => `${LABOR_LABELS[l.category]} ${formatNumber(l.hours)} t`)
+      .map((l) => `${LABOR_LABELS[l.category]} ${formatNumber(l.hours * r.scale)} t`)
       .join(', ');
-    lines.push(`Egen arbeidstid${r.laborIncluded ? '' : ' (ikke med i pris)'}: ${formatKr(r.labor)}${parts ? ` (${parts})` : ''}`);
+    lines.push(`Egen arbeidstid${r.laborIncluded ? '' : ' (ikke med i pris)'}: ${formatKr(laborLines)}${parts ? ` (${parts})` : ''}`);
   }
-  if (est.pricingMode !== 'friend') lines.push(`Fortjeneste: ${formatKr(r.profit)}`);
+  if (est.pricingMode !== 'friend') {
+    const fixed = est.pricingMode === 'normal' && est.profit.method === 'fixed';
+    lines.push(`Fortjeneste${fixed ? ` (${formatKr(est.profit.perUnit)} per stk)` : ''}: ${formatKr(r.profit)}`);
+  }
   lines.push('');
   lines.push(`Total: ${formatKr(r.total)}`);
-  if (r.quantity > 1) lines.push(`Per produkt (${r.quantity} stk): ${formatKr(r.perUnit)}`);
+  if (r.perUnitScope || r.quantity > 1) lines.push(`Stykkpris (${r.quantity} sett): ${formatKr(r.perUnit)}`);
+  const table = priceTable(est);
+  if (table.length > 1) {
+    lines.push('');
+    lines.push('Stykkpris ved ulike antall:');
+    for (const row of table) lines.push(`${row.quantity} sett: ${formatKr(row.perUnit)} per sett, ${formatKr(row.total)} totalt`);
+  }
   return lines.join('\n');
 }

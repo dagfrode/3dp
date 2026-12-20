@@ -65,6 +65,7 @@ export function validateEstimate(raw) {
     description: str(d.description),
     customer: str(d.customer),
     quantity: Math.max(1, Math.floor(num(d.quantity, 1)) || 1),
+    costScope: d.costScope === 'perUnit' ? 'perUnit' : 'project',
     createdAt: created,
     updatedAt: iso(d.updatedAt, created),
     machine: {
@@ -90,10 +91,19 @@ export function validateEstimate(raw) {
       return { id: id(l.id), category, hours: num(l.hours), rate: num(l.rate, s.laborRates[category]) };
     }),
     otherCosts: rows(d.otherCosts, (o) => ({ id: id(o.id), description: str(o.description), amount: num(o.amount) })),
+    oneTime: {
+      designHours: num(d.oneTime?.designHours),
+      designRate: num(d.oneTime?.designRate, s.laborRates.cad),
+      testHours: num(d.oneTime?.testHours),
+      testGrams: num(d.oneTime?.testGrams),
+      testPricePerKg: num(d.oneTime?.testPricePerKg, s.filamentPricePerKg),
+      other: rows(d.oneTime?.other, (o) => ({ id: id(o.id), description: str(o.description), amount: num(o.amount) })),
+    },
     wastePercent: num(d.wastePercent),
     profit: {
-      method: d.profit?.method === 'margin' ? 'margin' : 'markup',
+      method: d.profit?.method === 'margin' ? 'margin' : d.profit?.method === 'fixed' ? 'fixed' : 'markup',
       percent: num(d.profit?.percent, s.markupPercent),
+      perUnit: num(d.profit?.perUnit, s.fixedProfitPerUnit),
     },
     pricingMode: mode,
     includeLabor: {
@@ -124,6 +134,7 @@ export function validateSettings(raw) {
     },
     wastePercent: num(d.wastePercent, s.wastePercent),
     markupPercent: num(d.markupPercent, s.markupPercent),
+    fixedProfitPerUnit: num(d.fixedProfitPerUnit, s.fixedProfitPerUnit),
     pricingMode: ['friend', 'normal', 'custom'].includes(d.pricingMode) ? d.pricingMode : s.pricingMode,
   };
 }

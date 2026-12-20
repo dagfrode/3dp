@@ -60,6 +60,12 @@
               <input id="f-quantity" data-path="quantity" data-type="int" type="text" inputmode="numeric">
               <p class="field-error"></p>
             </div>
+            <fieldset class="radio-row span-2" aria-describedby="f-scope-note">
+              <legend>Kostnadene gjelder</legend>
+              <label class="check"><input type="radio" name="costScope" value="project" data-path="costScope"> Hele oppdraget</label>
+              <label class="check"><input type="radio" name="costScope" value="perUnit" data-path="costScope"> Per sett</label>
+              <p class="hint" id="f-scope-note"></p>
+            </fieldset>
           </div>
           <details class="sub" id="d-project-more">
             <summary>Beskrivelse og kunde</summary>
@@ -154,8 +160,15 @@
               <legend>Fortjeneste beregnes som</legend>
               <label class="check"><input type="radio" name="profitMethod" value="markup" data-path="profit.method"> Påslag på kostpris</label>
               <label class="check"><input type="radio" name="profitMethod" value="margin" data-path="profit.method"> Fortjenestemargin</label>
+              <label class="check"><input type="radio" name="profitMethod" value="fixed" data-path="profit.method"> Fast beløp per stk</label>
             </fieldset>
-            <div class="field narrow">
+            <div class="field narrow" id="f-profit-fixed-field" hidden>
+              <label for="f-profit-fixed">Fortjeneste per stk</label>
+              <div class="input-unit"><input id="f-profit-fixed" data-path="profit.perUnit" data-type="num" type="text" inputmode="decimal" aria-describedby="f-profit-fixed-hint"><span>kr</span></div>
+              <p class="field-error"></p>
+              <p class="hint" id="f-profit-fixed-hint">Legges på totalen som beløp × antall. Engangskostnader er allerede med i kostprisen og får ikke påslag, så fortjenesten per stk blir akkurat dette beløpet.</p>
+            </div>
+            <div class="field narrow" id="f-profit-field">
               <label for="f-profit" id="f-profit-label">Påslag</label>
               <div class="input-unit"><input id="f-profit" data-path="profit.percent" data-type="num" type="text" inputmode="decimal" aria-describedby="f-profit-hint"><span>%</span></div>
               <p class="field-error"></p>
@@ -173,6 +186,47 @@
             <p class="hint">Oversikten viser differansen mot kostpris og hva du sitter igjen med.</p>
           </div>
         </section>
+
+        <!-- Engangskostnader -->
+        <details class="panel collapsible" id="d-onetime">
+          <summary><h2>Engangskostnader</h2><span class="summary-amount" data-sum="oneTime"></span></summary>
+          <p class="hint" id="f-onetime-hint">For oppdrag der du designer og printer et spill for noen. Betales én gang uansett hvor mange sett som lages, og fordeles på stykkprisen. Design legges inn her og ikke under «Egen arbeidstid», ellers telles modellering to ganger. Design er alltid med i prisen, også når egen arbeidstid ikke er det.</p>
+          <fieldset class="grid grid-2" aria-describedby="f-onetime-hint">
+            <legend>Design</legend>
+            <div class="field">
+              <label for="f-design-hours">Timer design</label>
+              <div class="input-unit"><input id="f-design-hours" data-path="oneTime.designHours" data-type="num" type="text" inputmode="decimal"><span>t</span></div>
+              <p class="field-error"></p>
+            </div>
+            <div class="field">
+              <label for="f-design-rate">Timepris design</label>
+              <div class="input-unit"><input id="f-design-rate" data-path="oneTime.designRate" data-type="num" type="text" inputmode="decimal"><span>kr/t</span></div>
+              <p class="field-error"></p>
+            </div>
+          </fieldset>
+          <fieldset class="grid grid-2" aria-describedby="f-test-hint">
+            <legend>Testprint</legend>
+            <div class="field">
+              <label for="f-test-hours">Maskintid testprint</label>
+              <div class="input-unit"><input id="f-test-hours" data-path="oneTime.testHours" data-type="num" type="text" inputmode="decimal"><span>t</span></div>
+              <p class="field-error"></p>
+            </div>
+            <div class="field">
+              <label for="f-test-grams">Filament testprint</label>
+              <div class="input-unit"><input id="f-test-grams" data-path="oneTime.testGrams" data-type="num" type="text" inputmode="decimal"><span>g</span></div>
+              <p class="field-error"></p>
+            </div>
+            <div class="field">
+              <label for="f-test-price">Filamentpris testprint</label>
+              <div class="input-unit"><input id="f-test-price" data-path="oneTime.testPricePerKg" data-type="num" type="text" inputmode="decimal"><span>kr/kg</span></div>
+              <p class="field-error"></p>
+            </div>
+          </fieldset>
+          <p class="hint" id="f-test-hint">Maskintiden regnes med maskinsatsen fra «Printtid». Testprint er en direkte utgift og tas alltid med i prisen.</p>
+          <h3 class="sub-heading">Andre engangskostnader</h3>
+          <div class="rows" data-list="oneTime.other"></div>
+          <button type="button" class="btn btn-small" data-add="oneTime.other">+ Legg til engangskostnad</button>
+        </details>
 
         <!-- Avanserte kostnader -->
         <details class="panel collapsible" id="d-labor">
@@ -202,7 +256,7 @@
             <div class="input-unit"><input id="f-waste" data-path="wastePercent" data-type="num" type="text" inputmode="decimal" aria-describedby="f-waste-hint"><span>%</span></div>
             <p class="field-error"></p>
           </div>
-          <p class="hint" id="f-waste-hint">Beregnes av maskin- og materialkostnader, ikke av arbeid eller fortjeneste. Feilprint er ikke med i maskinsatsen, så legg inn en reserve for krevende print.</p>
+          <p class="hint" id="f-waste-hint">Beregnes av maskin- og materialkostnader, ikke av arbeid eller fortjeneste. Feilprint er ikke med i maskinsatsen. Reserven skal dekke både mislykkede print og deler som går i stykker. For sett med mange små deler kan 15–20 % være fornuftig. Testprint under «Engangskostnader» kommer i tillegg.</p>
         </details>
       </form>
 
@@ -219,7 +273,18 @@
         <div class="total-box">
           <span class="total-label">Total salgspris</span>
           <output class="total-amount" id="s-total" aria-live="polite" for="form"></output>
+        </div>
+        <div class="unit-box" id="s-unit-box" hidden>
+          <span class="total-label">Stykkpris</span>
+          <output class="unit-amount" id="s-unit-price" aria-live="polite" for="form"></output>
           <span class="per-unit" id="s-per-unit"></span>
+        </div>
+        <div class="price-table" id="s-table-box" hidden>
+          <table>
+            <caption>Stykkpris ved ulike antall sett</caption>
+            <thead><tr><th scope="col">Antall</th><th scope="col">Per sett</th><th scope="col">Totalt</th></tr></thead>
+            <tbody id="s-table-body"></tbody>
+          </table>
         </div>
         <p class="notice notice-error" id="s-error" hidden></p>
 
@@ -231,6 +296,7 @@
             <tr class="group"><th colspan="2" scope="colgroup">Direkte utgifter</th></tr>
             <tr><th scope="row">Materialer</th><td id="s-materials"></td></tr>
             <tr><th scope="row">Andre kostnader</th><td id="s-other"></td></tr>
+            <tr id="s-onetime-row" hidden><th scope="row">Engangskostnader <span class="detail" id="s-onetime-detail"></span></th><td id="s-onetime"></td></tr>
           </tbody>
           <tbody>
             <tr class="group"><th colspan="2" scope="colgroup">Kalkulatoriske kostnader</th></tr>
@@ -239,6 +305,7 @@
           </tbody>
           <tbody>
             <tr class="group"><th colspan="2" scope="colgroup">Arbeidsbetaling</th></tr>
+            <tr id="s-design-row" hidden><th scope="row">Design (engang) <span class="detail" id="s-design-detail"></span></th><td id="s-design"></td></tr>
             <tr id="s-labor-row"><th scope="row">Egen arbeidstid <span class="detail" id="s-labor-detail"></span></th><td id="s-labor"></td></tr>
           </tbody>
           <tbody>
@@ -251,7 +318,7 @@
         </table>
 
         <dl class="keyfigures">
-          <div><dt>Pris per produkt</dt><dd id="k-per-unit"></dd></div>
+          <div><dt>Stykkpris</dt><dd id="k-per-unit"></dd></div>
           <div><dt>Totalpris for prosjektet</dt><dd id="k-total"></dd></div>
           <div><dt>Kostpris ekskl. arbeidstid</dt><dd id="k-cost-excl"></dd></div>
           <div><dt>Kostpris inkl. arbeidstid</dt><dd id="k-cost-incl"></dd></div>
@@ -330,6 +397,11 @@
         <div class="field">
           <label for="s-waste">Standard svinnprosent</label>
           <div class="input-unit"><input id="s-waste" data-setting="wastePercent" type="text" inputmode="decimal"><span>%</span></div>
+          <p class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="s-fixed">Standard fortjeneste per stk</label>
+          <div class="input-unit"><input id="s-fixed" data-setting="fixedProfitPerUnit" type="text" inputmode="decimal"><span>kr</span></div>
           <p class="field-error"></p>
         </div>
         <div class="field">

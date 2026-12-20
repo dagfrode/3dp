@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateEstimate, validateSettings, ValidationError } from '../kalkulator/validate.js';
+import { compute } from '../kalkulator/calc.js';
 import { newEstimate, defaultSettings, migrate, cloneEstimate } from '../kalkulator/model.js';
 import { buildExport, parseImport, mergeImport, splitConflicts, summaryText, safeFilename } from '../kalkulator/io.js';
 
@@ -28,11 +29,46 @@ test('manglende felt fylles inn, negative tall nulles', () => {
   assert.equal(e.filaments[0].pricePerKg, 250);
   assert.equal(e.quantity, 1);
   assert.equal(e.pricingMode, 'normal');
-  assert.equal(e.schemaVersion, 1);
+  assert.equal(e.schemaVersion, 2);
+  assert.equal(e.costScope, 'project');
+  assert.equal(e.oneTime.designHours, 0);
 });
 
-test('migrate uten schemaVersion setter 1', () => {
-  assert.equal(migrate({}).schemaVersion, 1);
+test('migrate uten schemaVersion løfter til gjeldende versjon', () => {
+  assert.equal(migrate({}).schemaVersion, 2);
+});
+
+test('migrering av gammelt v1-estimat beholder betydningen (hele oppdraget)', () => {
+  const old = {
+    schemaVersion: 1, id: 'a', name: 'Gammel', quantity: 4,
+    machine: { hours: 2, minutes: 0, ratePerHour: 10, jobs: 1 },
+    filaments: [{ id: 'f', name: 'PLA', pricePerKg: 200, grams: 100 }],
+    components: [], otherCosts: [{ id: 'o', description: 'Frakt', amount: 30 }],
+    labor: [{ id: 'l', category: 'cad', hours: 1, rate: 500 }],
+    wastePercent: 10, profit: { method: 'markup', percent: 20 },
+    pricingMode: 'normal', includeLabor: { friend: false, normal: true }, customPrice: 0,
+  };
+  const m = migrate(old);
+  assert.equal(m.schemaVersion, 2);
+  assert.equal(m.costScope, 'project');
+  const e = validateEstimate(old);
+  assert.equal(e.costScope, 'project');
+  assert.equal(e.oneTime.designHours, 0);
+  assert.deepEqual(e.oneTime.other, []);
+  assert.equal(e.profit.method, 'markup');
+  // maskin 20, filament 20, svinn 4, frakt 30, arbeid 500
+  const r = compute(e);
+  assert.ok(Math.abs(r.total - (20 + 20 + 30 + 4 + 500) * 1.2) < 1e-9);
+  assert.ok(Math.abs(r.perUnit - r.total / 4) < 1e-9);
+});
+
+test('fast fortjeneste og engangskostnader overlever validering', () => {
+  const e = newEstimate();
+  e.costScope = 'perUnit';
+  e.profit = { method: 'fixed', percent: 20, perUnit: 100 };
+  e.oneTime.designHours = 3;
+  e.oneTime.other.push({ id: 'x', description: 'Tegning', amount: 50 });
+  assert.deepEqual(validateEstimate(JSON.parse(JSON.stringify(e))), e);
 });
 
 test('innstillinger: standard ved søppel', () => {
